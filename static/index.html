@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Due Diligence Copilot</title>
+<style>
+  :root {
+    --bg: #e8e0d2;
+    --card: #fffdf8;
+    --ink: #1c1915;
+    --muted: #645c50;
+    --line: #e3d8c8;
+    --green: #16382c;
+    --green-ink: #f4efe4;
+    --soft: #e8f2ec;
+    --brass: #8a5528;
+    --danger: #8d3a2f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.5 "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
+  }
+  [hidden] { display: none !important; }
+  .mast {
+    background: var(--green);
+    color: var(--green-ink);
+    padding: 28px 24px 56px;
+  }
+  .mast-inner { max-width: 1120px; margin: 0 auto; }
+  .kicker {
+    margin: 0;
+    font: 500 12px/1.2 ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #b7d0c4;
+  }
+  h1 { margin: 6px 0 0; font-size: 34px; font-weight: 500; letter-spacing: -0.03em; }
+  .dek { margin: 8px 0 0; max-width: 62ch; color: #d5e4db; }
+  #open-library { margin: 14px 0 0; }
+  #open-library a { color: #fff; font: 14px/1.2 ui-sans-serif, system-ui, sans-serif; }
+  .library-page { grid-template-columns: minmax(0, 640px); }
+  .workspace {
+    max-width: 1120px;
+    margin: -32px auto 48px;
+    padding: 0 20px;
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px;
+  }
+  .panel + .panel { margin-top: 16px; }
+  .panel h2 {
+    margin: 0 0 12px;
+    font: 600 13px/1.2 ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  label, .field { display: grid; gap: 6px; margin: 0 0 12px; font: 13px/1.3 ui-sans-serif, system-ui, sans-serif; color: var(--muted); }
+  input[type="text"], select, textarea {
+    width: 100%;
+    background: #fff;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font: 15px/1.4 ui-sans-serif, system-ui, sans-serif;
+  }
+  /* A rounded native menu opens in the middle of the window on macOS. */
+  select { border-radius: 0; }
+  .menu { position: relative; }
+  .menu > button {
+    position: relative;
+    width: 100%;
+    text-align: left;
+    border-radius: 10px;
+    padding: 10px 32px 10px 12px;
+    font: 15px/1.4 ui-sans-serif, system-ui, sans-serif;
+  }
+  .menu > button::after {
+    content: "";
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    margin-top: -2px;
+    border: 5px solid transparent;
+    border-top-color: var(--muted);
+  }
+  .menu ul {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: 0 12px 28px rgba(28, 25, 21, 0.14);
+  }
+  .menu li {
+    padding: 8px 10px;
+    border-radius: 8px;
+    color: var(--ink);
+    font: 15px/1.3 ui-sans-serif, system-ui, sans-serif;
+    cursor: pointer;
+  }
+  .menu li:hover, .menu li[aria-selected="true"] { background: #f3efe6; }
+  textarea { min-height: 88px; resize: vertical; font-family: Georgia, serif; font-size: 16px; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid #c9deD2; border-color: var(--green); }
+  .file-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+  input[type="file"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    border: 0;
+  }
+  .pick, button {
+    font: 14px/1.2 ui-sans-serif, system-ui, sans-serif;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    padding: 8px 14px;
+    cursor: pointer;
+  }
+  .pick { display: inline-block; }
+  button:hover, .pick:hover { border-color: var(--green); }
+  button.primary { background: var(--green); color: var(--green-ink); border-color: var(--green); padding: 10px 18px; }
+  button:disabled { opacity: 0.55; cursor: wait; }
+  .chosen { margin: 0 0 12px; color: var(--ink); font: 13px/1.4 ui-sans-serif, system-ui, sans-serif; }
+  .note, .hint, #upload-status, #status {
+    margin: 0;
+    color: var(--muted);
+    font: 13px/1.45 ui-sans-serif, system-ui, sans-serif;
+  }
+  #upload-status, #status { min-height: 1.2em; margin-top: 8px; }
+  #upload-status.error, #status.error { color: var(--danger); }
+  .starters, .examples { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+  .examples { align-items: center; }
+  .search-row { display: flex; justify-content: flex-end; }
+  #hint { margin: 8px 2px 0; }
+  .brief-head { margin-bottom: 14px; }
+  .brief-head h2 { margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.03em; text-transform: none; color: var(--ink); }
+  .intro { margin: 6px 0 0; color: var(--muted); }
+  .findings { list-style: none; margin: 0; padding: 0; counter-reset: finding; }
+  .finding {
+    counter-increment: finding;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--green);
+    border-radius: 12px;
+    padding: 12px 14px 12px 16px;
+    margin: 0 0 10px;
+  }
+  .theme {
+    display: block;
+    font: 600 12px/1.3 ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--brass);
+  }
+  .theme::before { content: counter(finding) "  "; color: var(--green); }
+  .finding p { margin: 6px 0 8px; font-size: 18px; }
+  .cite {
+    border-radius: 999px;
+    background: var(--soft);
+    border-color: transparent;
+    color: var(--green);
+    padding: 5px 10px;
+    text-decoration: none;
+  }
+  #trace-wrap { margin-top: 8px; }
+  #trace-wrap > summary {
+    cursor: pointer;
+    font: 14px/1.4 ui-sans-serif, system-ui, sans-serif;
+    color: var(--green);
+  }
+  .how { color: var(--muted); }
+  .wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font: 13px/1.35 ui-sans-serif, system-ui, sans-serif; }
+  th, td { text-align: left; padding: 8px 8px 8px 0; vertical-align: top; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.used { background: var(--soft); }
+  tr.mark { outline: 2px solid var(--brass); }
+  details p { margin: 6px 0 0; max-width: 68ch; }
+  .company-block { margin: 0 0 12px; }
+  .company-block h3 { margin: 0 0 4px; font: 600 14px/1.3 ui-sans-serif, system-ui, sans-serif; }
+  .company-block ul { margin: 0; padding: 0; list-style: none; }
+  .company-block li { margin: 0 0 3px; color: var(--muted); font: 13px/1.4 ui-sans-serif, system-ui, sans-serif; }
+  #count { margin: 0 0 10px; }
+  @media (max-width: 800px) {
+    h1 { font-size: 28px; }
+    .mast { padding-bottom: 28px; }
+    .workspace { grid-template-columns: 1fr; margin-top: 16px; }
+    .finding p { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<header class="mast">
+  <div class="mast-inner">
+    <p class="kicker">On this machine</p>
+    <h1>Due Diligence Copilot</h1>
+    <p class="dek">Ask a company question. The brief quotes the filings, financials, presentations, and market reports that the search actually retrieved.</p>
+    <p id="open-library"><a href="/library" target="_blank" rel="noopener">Library</a></p>
+  </div>
+</header>
+<div class="workspace" id="workspace">
+  <aside>
+    <section class="panel">
+      <h2>Add a company</h2>
+      <form id="upload">
+        <label>Company name
+          <input id="new-company" name="company" type="text" list="companies" placeholder="New or existing company" required autocomplete="off">
+        </label>
+        <datalist id="companies"></datalist>
+        <div class="field">These files are
+          <div class="menu" id="kind-menu">
+            <button type="button" id="kind-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="kind-list">Mixed documents</button>
+            <ul id="kind-list" role="listbox" hidden>
+              <li role="option" data-value="filing">Filings</li>
+              <li role="option" data-value="financials">Financial statements</li>
+              <li role="option" data-value="presentation">Investor presentations</li>
+              <li role="option" data-value="market">Market reports</li>
+              <li role="option" data-value="document" aria-selected="true">Mixed documents</li>
+              <li role="option" data-value="other">Others</li>
+            </ul>
+            <input type="hidden" id="kind" name="kind" value="document">
+          </div>
+        </div>
+        <label id="other-name-label" hidden>File name
+          <input id="other-name" type="text" maxlength="80" placeholder="Board minutes" autocomplete="off">
+          <span class="note">With one file, this is the saved name. With several, it is added in front of each name.</span>
+        </label>
+        <div class="file-row">
+          <label class="pick" for="files">Choose files</label>
+          <input id="files" name="files" type="file" multiple accept=".pdf,.txt,.md,.markdown,application/pdf,text/plain,text/markdown">
+        </div>
+        <p class="chosen" id="chosen">No files chosen. You can select several at once.</p>
+        <p class="note">PDF, Markdown, or plain text. They are indexed as soon as you add them.</p>
+        <button type="submit" class="primary">Add to the index</button>
+        <p id="upload-status" role="status"></p>
+      </form>
+    </section>
+  </aside>
+  <main>
+    <section class="panel">
+      <h2>Question</h2>
+      <form id="ask">
+        <label>Company
+          <select id="company" name="company"></select>
+        </label>
+        <p class="note">Start from a brief, or write your own question. Nothing is retrieved until you press Search.</p>
+        <div class="starters">
+          <button type="button" data-task="summary">Executive summary</button>
+          <button type="button" data-task="risk">Risk assessment</button>
+          <button type="button" data-task="growth">Growth opportunities</button>
+        </div>
+        <label>Question
+          <textarea id="q" name="query" placeholder="What should I know before going further?"></textarea>
+        </label>
+        <div class="examples">
+          <span class="note">Examples</span>
+          <button type="button" data-example="What happens if cash gets tight and lenders must be paid?">Lenders if cash gets tight</button>
+          <button type="button" data-example="Which customers dominate revenue?">Customer concentration</button>
+          <button type="button" data-example="How large is the addressable market?">Market size</button>
+        </div>
+        <div class="search-row">
+          <button type="submit" class="primary">Search</button>
+        </div>
+      </form>
+      <p id="status" role="status"></p>
+    </section>
+    <p class="hint" id="hint">The brief stays hidden until you press Search.</p>
+    <section id="results" class="panel" hidden>
+      <article id="memo" aria-live="polite"></article>
+      <details id="trace-wrap">
+        <summary>How these passages were retrieved</summary>
+        <div id="trace"></div>
+      </details>
+    </section>
+  </main>
+</div>
+<div id="library" class="workspace library-page" hidden>
+  <section class="panel">
+    <h2>Library</h2>
+    <p class="note" id="count"></p>
+    <div id="docs"></div>
+    <p class="note"><a href="/">Back</a></p>
+  </section>
+</div>
+<script>
+const TASKS = {
+  summary: "What were revenue, margins, operating income, cash, and the outlook?",
+  risk: "What could go wrong with customers, debt, liquidity, lawsuits, security, or regulation?",
+  growth: "What expansion, new markets, contracts, guidance, and market size does the company describe?"
+};
+const SOURCE = {
+  filing: "Filing",
+  financials: "Financial statements",
+  presentation: "Investor presentation",
+  market: "Market report",
+  document: "Document"
+};
+const statusEl = document.querySelector("#status");
+const uploadStatus = document.querySelector("#upload-status");
+const memoEl = document.querySelector("#memo");
+const traceEl = document.querySelector("#trace");
+const resultsEl = document.querySelector("#results");
+const hintEl = document.querySelector("#hint");
+const questionEl = document.querySelector("#q");
+
+function sourceLabel(type) { return SOURCE[type] || type; }
+
+function setBusy(busy) {
+  document.querySelectorAll("button").forEach((btn) => { btn.disabled = busy; });
+}
+
+function hideBrief() {
+  resultsEl.hidden = true;
+  hintEl.hidden = false;
+  memoEl.replaceChildren();
+  traceEl.replaceChildren();
+}
+
+async function run(task) {
+  const query = questionEl.value.trim();
+  if (!query) {
+    hideBrief();
+    statusEl.className = "error";
+    statusEl.textContent = "Enter a question, then press Search.";
+    return;
+  }
+  setBusy(true);
+  statusEl.className = "";
+  statusEl.textContent = "Searching…";
+  try {
+    const res = await fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        company: document.querySelector("#company").value,
+        task,
+        query
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Search failed");
+    render(data);
+    hintEl.hidden = true;
+    resultsEl.hidden = false;
+    statusEl.textContent = `Searched ${data.considered} passages. ${data.pool} were re-ranked.`;
+  } catch (err) {
+    hideBrief();
+    statusEl.className = "error";
+    statusEl.textContent = err.message;
+  } finally {
+    setBusy(false);
+  }
+}
+
+function render(data) {
+  memoEl.replaceChildren();
+  const head = document.createElement("div");
+  head.className = "brief-head";
+  const h2 = document.createElement("h2");
+  h2.textContent = data.title;
+  const intro = document.createElement("p");
+  intro.className = "intro";
+  intro.textContent = data.intro;
+  head.append(h2, intro);
+  const list = document.createElement("ol");
+  list.className = "findings";
+  for (const item of data.items) {
+    const li = document.createElement("li");
+    li.className = "finding";
+    if (item.theme && item.theme !== "Cited passage") {
+      const theme = document.createElement("span");
+      theme.className = "theme";
+      theme.textContent = item.theme;
+      li.append(theme);
+    } else {
+      const theme = document.createElement("span");
+      theme.className = "theme";
+      theme.textContent = "From the sources";
+      li.append(theme);
+    }
+    const p = document.createElement("p");
+    p.textContent = item.quote;
+    const cite = document.createElement("button");
+    cite.type = "button";
+    cite.className = "cite";
+    const c = item.citation;
+    cite.textContent = `${sourceLabel(c.source_type)} · ${c.section}`;
+    cite.title = `${c.file} — ${c.title}`;
+    cite.addEventListener("click", () => {
+      const row = document.getElementById("row-" + c.id);
+      if (!row) return;
+      document.querySelector("#trace-wrap").open = true;
+      row.scrollIntoView({ behavior: "smooth", block: "center" });
+      traceEl.querySelectorAll("tr").forEach((tr) => tr.classList.remove("mark"));
+      row.classList.add("mark");
+      const details = row.querySelector("details");
+      if (details) details.open = true;
+    });
+    li.append(p, cite);
+    list.append(li);
+  }
+  memoEl.append(head);
+  if (data.items.length) memoEl.append(list);
+  else {
+    const empty = document.createElement("p");
+    empty.textContent = "No passage was close enough to quote.";
+    memoEl.append(empty);
+  }
+
+  traceEl.replaceChildren();
+  const how = document.createElement("p");
+  how.className = "how";
+  how.textContent = "Keyword rank and embedding rank are fused, then a cross-encoder sets the final order. Highlighted rows were quoted above.";
+  const gap = document.createElement("p");
+  gap.className = "how";
+  let widest = null;
+  for (const row of data.trace) {
+    const delta = Math.abs(row.bm25_rank - row.dense_rank);
+    if (!widest || delta > widest.delta) widest = { delta, row };
+  }
+  if (widest && widest.delta >= 3) {
+    gap.textContent = `${widest.row.section} is keyword rank #${widest.row.bm25_rank} and embedding rank #${widest.row.dense_rank}.`;
+  }
+  const wrap = document.createElement("div");
+  wrap.className = "wrap";
+  const table = document.createElement("table");
+  const thead = document.createElement("thead");
+  const headRow = document.createElement("tr");
+  for (const [text, cls] of [["Passage", ""], ["Source", ""], ["Keyword", "num"], ["Embedding", "num"], ["Fusion", "num"], ["Rerank", "num"]]) {
+    const th = document.createElement("th");
+    th.textContent = text;
+    if (cls) th.className = cls;
+    th.scope = "col";
+    headRow.append(th);
+  }
+  thead.append(headRow);
+  const tbody = document.createElement("tbody");
+  for (const row of data.trace) {
+    const tr = document.createElement("tr");
+    tr.id = "row-" + row.id;
+    if (row.used) tr.className = "used";
+    const passage = document.createElement("td");
+    const strong = document.createElement("strong");
+    strong.textContent = row.section;
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = row.used ? "Quoted in the brief" : "Show passage";
+    const body = document.createElement("p");
+    body.textContent = row.text;
+    details.append(summary, body);
+    passage.append(strong, details);
+    const source = document.createElement("td");
+    source.textContent = sourceLabel(row.source_type);
+    tr.append(passage, source);
+    for (const key of ["bm25_rank", "dense_rank", "fusion_rank", "rerank_rank"]) {
+      const td = document.createElement("td");
+      td.className = "num";
+      td.textContent = "#" + row[key];
+      tr.append(td);
+    }
+    tbody.append(tr);
+  }
+  table.append(thead, tbody);
+  wrap.append(table);
+  traceEl.append(how, gap, wrap);
+}
+
+function applyMeta(meta, selectName) {
+  const select = document.querySelector("#company");
+  const current = selectName || select.value;
+  select.replaceChildren();
+  const all = document.createElement("option");
+  all.value = "";
+  all.textContent = "All companies";
+  select.append(all);
+  const names = document.querySelector("#companies");
+  names.replaceChildren();
+  for (const name of meta.companies) {
+    const option = document.createElement("option");
+    option.value = name;
+    option.textContent = name;
+    select.append(option);
+    const hint = document.createElement("option");
+    hint.value = name;
+    names.append(hint);
+  }
+  if ([...select.options].some((option) => option.value === current)) select.value = current;
+  document.querySelector("#count").textContent =
+    `${meta.companies.length} companies · ${meta.documents.length} documents · ${meta.chunks} passages`;
+  const docs = document.querySelector("#docs");
+  docs.replaceChildren();
+  const groups = new Map();
+  for (const doc of meta.documents) {
+    if (!groups.has(doc.company)) groups.set(doc.company, []);
+    groups.get(doc.company).push(doc);
+  }
+  for (const [company, items] of groups) {
+    const block = document.createElement("div");
+    block.className = "company-block";
+    const h3 = document.createElement("h3");
+    h3.textContent = company;
+    const ul = document.createElement("ul");
+    for (const doc of items) {
+      const li = document.createElement("li");
+      li.textContent = `${sourceLabel(doc.source_type)} — ${doc.title}`;
+      ul.append(li);
+    }
+    block.append(h3, ul);
+    docs.append(block);
+  }
+}
+
+document.querySelector("#ask").addEventListener("submit", (event) => {
+  event.preventDefault();
+  run(questionEl.dataset.task || "ask");
+});
+document.querySelectorAll("[data-task]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    questionEl.value = TASKS[btn.dataset.task];
+    questionEl.dataset.task = btn.dataset.task;
+  });
+});
+document.querySelectorAll("[data-example]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    questionEl.value = btn.dataset.example;
+    questionEl.dataset.task = "ask";
+  });
+});
+questionEl.addEventListener("input", () => {
+  if (![...Object.values(TASKS)].includes(questionEl.value)) questionEl.dataset.task = "ask";
+});
+
+const kindInput = document.querySelector("#kind");
+const kindBtn = document.querySelector("#kind-btn");
+const kindList = document.querySelector("#kind-list");
+const otherLabel = document.querySelector("#other-name-label");
+kindBtn.addEventListener("click", () => {
+  const open = kindList.hidden;
+  kindList.hidden = !open;
+  kindBtn.setAttribute("aria-expanded", String(open));
+});
+kindList.addEventListener("click", (event) => {
+  const option = event.target.closest("[data-value]");
+  if (!option) return;
+  kindInput.value = option.dataset.value;
+  kindBtn.textContent = option.textContent;
+  for (const item of kindList.children) item.removeAttribute("aria-selected");
+  option.setAttribute("aria-selected", "true");
+  kindList.hidden = true;
+  kindBtn.setAttribute("aria-expanded", "false");
+  otherLabel.hidden = option.dataset.value !== "other";
+});
+document.addEventListener("click", (event) => {
+  if (event.target.closest("#kind-menu")) return;
+  kindList.hidden = true;
+  kindBtn.setAttribute("aria-expanded", "false");
+});
+
+document.querySelector("#files").addEventListener("change", (event) => {
+  const names = [...event.target.files].map((file) => file.name);
+  document.querySelector("#chosen").textContent = names.length
+    ? `${names.length} file${names.length === 1 ? "" : "s"}: ${names.join(", ")}`
+    : "No files chosen. You can select several at once.";
+});
+
+document.querySelector("#upload").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const input = document.querySelector("#files");
+  const company = document.querySelector("#new-company").value.trim();
+  if (!company) {
+    uploadStatus.className = "error";
+    uploadStatus.textContent = "Enter a company name.";
+    return;
+  }
+  if (!input.files.length) {
+    uploadStatus.className = "error";
+    uploadStatus.textContent = "Choose at least one file.";
+    return;
+  }
+  const kind = kindInput.value;
+  const otherName = document.querySelector("#other-name").value.trim();
+  if (kind === "other" && !otherName) {
+    uploadStatus.className = "error";
+    uploadStatus.textContent = "Enter a file name.";
+    return;
+  }
+  const body = new FormData();
+  body.set("company", company);
+  body.set("kind", kind);
+  if (kind === "other") body.set("other_name", otherName);
+  for (const file of input.files) body.append("files", file);
+  setBusy(true);
+  uploadStatus.className = "";
+  uploadStatus.textContent = "Indexing…";
+  try {
+    const res = await fetch("/api/upload", { method: "POST", body });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Upload failed");
+    const meta = await fetch("/api/meta").then((r) => r.json());
+    applyMeta(meta, data.company);
+    document.querySelector("#new-company").value = data.company;
+    input.value = "";
+    document.querySelector("#chosen").textContent = "No files chosen. You can select several at once.";
+    hideBrief();
+    statusEl.textContent = "";
+    uploadStatus.textContent = `Indexed ${data.files.length} file${data.files.length === 1 ? "" : "s"} for ${data.company}. Press Search to query them.`;
+  } catch (err) {
+    uploadStatus.className = "error";
+    uploadStatus.textContent = err.message;
+  } finally {
+    setBusy(false);
+  }
+});
+
+const libraryView = location.pathname === "/library";
+document.querySelector("#workspace").hidden = libraryView;
+document.querySelector("#library").hidden = !libraryView;
+document.querySelector("#open-library").hidden = libraryView;
+if (libraryView) document.querySelector(".dek").textContent = "Every document in the index.";
+
+fetch("/api/meta").then((res) => res.json()).then((meta) => {
+  applyMeta(meta, "HelioGrid");
+}).catch((err) => {
+  statusEl.className = "error";
+  statusEl.textContent = err.message;
+});
+</script>
+</body>
+</html>
